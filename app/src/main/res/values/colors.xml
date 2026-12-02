@@ -1,4 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="panel_bg">#CC1A1E24</color>
+    <color name="bg_dark">#F014171C</color>
+    <color name="bg_card">#CC1E252D</color>
+    <color name="stroke">#334A5568</color>
+    <color name="accent">#00E5A0</color>
+    <color name="accent_dim">#3300E5A0</color>
+    <color name="text">#F0F4F8</color>
+    <color name="text_dim">#99AAB8C2</color>
+    <color name="danger">#FF5C7A</color>
 </resources>

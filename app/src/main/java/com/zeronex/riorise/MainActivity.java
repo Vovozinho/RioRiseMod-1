@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         TextView info = findViewById(R.id.infoText);
-        info.setText("Key: " + KEY + "\nConceda a permissão de overlay quando pedir.\nDepois disso o mod inicia direto.");
+        info.setText("Key: " + KEY + "\n1) Permita overlay\n2) O painel abre com tudo DESATIVADO\n3) Use Scan/Congelar no Dinheiro Infinito\nX fecha pro botão flutuante.");
         ensureConfig();
         flow();
     }
@@ -67,15 +67,12 @@ public class MainActivity extends Activity {
         else startService(svc);
         Toast.makeText(this, "RioRiseMod ativo | " + KEY, Toast.LENGTH_SHORT).show();
         launchGame();
-        // keep activity minimal; user can close
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_NOTIF) {
-            askOverlayOrStart();
-        }
+        if (requestCode == REQ_NOTIF) askOverlayOrStart();
     }
 
     @Override
@@ -97,7 +94,6 @@ public class MainActivity extends Activity {
             File dir = new File("/sdcard/RioRiseMod");
             if (!dir.exists()) dir.mkdirs();
             File cfg = new File(dir, "config.json");
-            // always refresh key/defaults to keep it direct
             copyAsset("config.json", cfg);
         } catch (Throwable t) {
             try {

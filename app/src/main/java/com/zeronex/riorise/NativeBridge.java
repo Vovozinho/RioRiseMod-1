@@ -1,10 +1,9 @@
-﻿package com.zeronex.riorise;
+package com.zeronex.riorise;
 
 public class NativeBridge {
     static {
-        System.loadLibrary("riorise");
+        try { System.loadLibrary("riorise"); } catch (Throwable ignored) {}
     }
-
     public static native boolean initEngine(String pkg, String libName, String configPath);
     public static native void setFeature(String key, boolean enabled);
     public static native void setInt(String key, int value);

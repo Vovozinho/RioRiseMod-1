@@ -1,48 +1,112 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="320dp"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:background="@drawable/panel_bg"
-    android:padding="10dp">
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
 
-    <TextView
-        android:id="@+id/header"
-        android:layout_width="match_parent"
+    <LinearLayout
+        android:id="@+id/panelRoot"
+        android:layout_width="320dp"
         android:layout_height="wrap_content"
-        android:text="RioRiseMod | KEY: COALA_2026 [ZERO]"
-        android:textStyle="bold"
-        android:textSize="15sp"
-        android:textColor="#7CFFB2"
-        android:padding="6dp"/>
+        android:orientation="vertical"
+        android:background="@drawable/panel_bg"
+        android:padding="12dp"
+        android:visibility="visible">
 
-    <TextView
-        android:id="@+id/statusText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="status: idle"
-        android:textColor="#B0B0B0"
-        android:textSize="11sp"
-        android:paddingLeft="6dp"
-        android:paddingBottom="6dp"/>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/tvTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="RioRise Mod"
+                    android:textColor="#F0F4F8"
+                    android:textSize="18sp"
+                    android:textStyle="bold"/>
+                <TextView
+                    android:id="@+id/tvStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="status: aguardando"
+                    android:textColor="#99AAB8C2"
+                    android:textSize="11sp"/>
+            </LinearLayout>
+            <TextView
+                android:id="@+id/btnClose"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:gravity="center"
+                android:text="X"
+                android:textColor="#FF5C7A"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:background="@drawable/btn_bg"/>
+        </LinearLayout>
 
-    <Switch android:id="@+id/swMoney" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Dinheiro Infinito (Freeze)" android:textColor="#FFFFFF" android:checked="true"/>
-    <Switch android:id="@+id/swAimbot" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aimbot" android:textColor="#FFFFFF"/>
-    <Switch android:id="@+id/swEsp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP" android:textColor="#FFFFFF"/>
-    <Switch android:id="@+id/swSpeed" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Speed" android:textColor="#FFFFFF"/>
-    <Switch android:id="@+id/swGod" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="God Mode" android:textColor="#FFFFFF"/>
-    <Switch android:id="@+id/swNoRecoil" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="No Recoil" android:textColor="#FFFFFF"/>
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="340dp"
+            android:layout_marginTop="8dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Valor do Dinheiro" android:textColor="#CCCCCC" android:layout_marginTop="8dp"/>
-    <SeekBar android:id="@+id/seekMoney" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="9999"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="COMBATE" android:textColor="#00E5A0" android:textSize="11sp" android:textStyle="bold" android:layout_marginTop="4dp"/>
+                <Switch android:id="@+id/swAim" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aim Assist" android:textColor="#F0F4F8"/>
+                <Switch android:id="@+id/swRecoil" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="No Recoil" android:textColor="#F0F4F8"/>
+                <Switch android:id="@+id/swGodMode" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="God Mode" android:textColor="#F0F4F8"/>
+                <Switch android:id="@+id/swTeleport" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Teleport" android:textColor="#F0F4F8"/>
 
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aimbot FOV" android:textColor="#CCCCCC" android:layout_marginTop="4dp"/>
-    <SeekBar android:id="@+id/seekFov" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="360"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MOVIMENTO" android:textColor="#00E5A0" android:textSize="11sp" android:textStyle="bold" android:layout_marginTop="8dp"/>
+                <Switch android:id="@+id/swFloat" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Anti-Ragdoll / Flutuar" android:textColor="#F0F4F8"/>
+                <Switch android:id="@+id/swRun" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fast Run" android:textColor="#F0F4F8"/>
+                <Switch android:id="@+id/swFly" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fly" android:textColor="#F0F4F8"/>
+                <Switch android:id="@+id/swNoClip" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="No Clip" android:textColor="#F0F4F8"/>
+                <Switch android:id="@+id/swHighJump" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="High Jump" android:textColor="#F0F4F8"/>
 
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aimbot Smooth" android:textColor="#CCCCCC"/>
-    <SeekBar android:id="@+id/seekSmooth" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="VISUAL / SISTEMA" android:textColor="#00E5A0" android:textSize="11sp" android:textStyle="bold" android:layout_marginTop="8dp"/>
+                <Switch android:id="@+id/swFPS" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="FPS 90" android:textColor="#F0F4F8"/>
+                <Switch android:id="@+id/swFreeze" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Freeze Game" android:textColor="#F0F4F8"/>
+                <Switch android:id="@+id/swEsp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP (hook)" android:textColor="#F0F4F8"/>
 
-    <Button android:id="@+id/btnScanMoney" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Scan Dinheiro (capturar valor)" android:layout_marginTop="8dp"/>
-    <Button android:id="@+id/btnReload" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Recarregar config.json" android:layout_marginTop="4dp"/>
-    <Button android:id="@+id/btnClose" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fechar" android:layout_marginTop="4dp"/>
-</LinearLayout>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="DINHEIRO" android:textColor="#00E5A0" android:textSize="11sp" android:textStyle="bold" android:layout_marginTop="8dp"/>
+                <Switch android:id="@+id/swMoney" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Dinheiro Infinito (freeze)" android:textColor="#F0F4F8"/>
+                <TextView android:id="@+id/tvMoneyVal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Valor: 999999999" android:textColor="#99AAB8C2" android:textSize="12sp"/>
+                <SeekBar android:id="@+id/sbMoney" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="9999"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <Button android:id="@+id/btnScanMoney" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:text="Scan" android:textSize="12sp" android:backgroundTint="#1E252D" android:textColor="#00E5A0"/>
+                    <Button android:id="@+id/btnFreezeMoney" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginStart="6dp" android:text="Freeze" android:textSize="12sp" android:backgroundTint="#1E252D" android:textColor="#00E5A0"/>
+                </LinearLayout>
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AJUSTES" android:textColor="#00E5A0" android:textSize="11sp" android:textStyle="bold" android:layout_marginTop="8dp"/>
+                <TextView android:id="@+id/tvFov" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="FOV: 120" android:textColor="#99AAB8C2" android:textSize="12sp"/>
+                <SeekBar android:id="@+id/sbFov" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="360"/>
+                <TextView android:id="@+id/tvFly" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="FlySpeed: 1.5" android:textColor="#99AAB8C2" android:textSize="12sp"/>
+                <SeekBar android:id="@+id/sbFly" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200"/>
+                <TextView android:id="@+id/tvRun" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="RunSpeed: 6.0" android:textColor="#99AAB8C2" android:textSize="12sp"/>
+                <SeekBar android:id="@+id/sbRun" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200"/>
+
+                <Button android:id="@+id/btnReload" android:layout_width="match_parent" android:layout_height="40dp" android:text="Recarregar config.json" android:layout_marginTop="8dp" android:backgroundTint="#1E252D" android:textColor="#F0F4F8"/>
+            </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/fabIcon"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="top|start"
+        android:src="@mipmap/ic_launcher"
+        android:background="@drawable/fab_bg"
+        android:padding="6dp"
+        android:visibility="gone"
+        android:contentDescription="Abrir menu"/>
+</FrameLayout>

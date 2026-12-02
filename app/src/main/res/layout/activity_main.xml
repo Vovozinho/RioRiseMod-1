@@ -1,38 +1,41 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="24dp"
     android:gravity="center"
-    android:background="#111318">
+    android:background="#0F1419">
+
+    <ImageView
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:src="@mipmap/ic_launcher"
+        android:contentDescription="icon" />
 
     <TextView
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="RioRiseMod"
-        android:textColor="#00E676"
-        android:textSize="28sp"
+        android:textColor="#00E5A0"
         android:textStyle="bold"
-        android:gravity="center"/>
+        android:textSize="28sp"
+        android:layout_marginTop="12dp" />
 
     <TextView
         android:id="@+id/infoText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Key: COALA_2026\nAtivando..."
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:gravity="center"
-        android:layout_marginTop="16dp"/>
+        android:textColor="#D0D8E0"
+        android:textSize="14sp"
+        android:layout_marginTop="16dp"
+        android:lineSpacingExtra="4dp" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Conceda a permissão de overlay quando solicitado. O menu abrirá automaticamente."
-        android:textColor="#AAAAAA"
-        android:textSize="13sp"
-        android:gravity="center"
-        android:layout_marginTop="24dp"/>
-
+        android:text="Ao fechar o painel (X), fica um botão 🤖 flutuante para reabrir."
+        android:textColor="#8090A0"
+        android:textSize="12sp"
+        android:layout_marginTop="16dp" />
 </LinearLayout>
