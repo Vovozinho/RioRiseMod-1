@@ -1,4 +1,4 @@
-package com.zeronex.riorise;
+﻿package com.zeronex.riorise;
 
 public class NativeBridge {
     static {
@@ -13,4 +13,6 @@ public class NativeBridge {
     public static native void reloadConfig(String configPath);
     public static native void tick();
     public static native void shutdown();
+    public static native void scanMoney(long value);
+    public static native void captureMoney(long value);
 }

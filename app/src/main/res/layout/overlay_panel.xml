@@ -1,6 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="300dp"
+    android:layout_width="320dp"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="@drawable/panel_bg"
@@ -11,9 +11,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="RioRiseMod | KEY: COALA_2026 [ZERO]"
-        android:textColor="#7CFFB2"
         android:textStyle="bold"
         android:textSize="15sp"
+        android:textColor="#7CFFB2"
         android:padding="6dp"/>
 
     <TextView
@@ -23,19 +23,26 @@
         android:text="status: idle"
         android:textColor="#B0B0B0"
         android:textSize="11sp"
+        android:paddingLeft="6dp"
         android:paddingBottom="6dp"/>
 
-    <Switch android:id="@+id/swMoney" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Dinheiro Infinito" android:textColor="#FFFFFF"/>
+    <Switch android:id="@+id/swMoney" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Dinheiro Infinito (Freeze)" android:textColor="#FFFFFF" android:checked="true"/>
     <Switch android:id="@+id/swAimbot" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aimbot" android:textColor="#FFFFFF"/>
     <Switch android:id="@+id/swEsp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP" android:textColor="#FFFFFF"/>
     <Switch android:id="@+id/swSpeed" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Speed" android:textColor="#FFFFFF"/>
+    <Switch android:id="@+id/swGod" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="God Mode" android:textColor="#FFFFFF"/>
+    <Switch android:id="@+id/swNoRecoil" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="No Recoil" android:textColor="#FFFFFF"/>
 
-    <TextView android:id="@+id/aimFovVal" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aimbot FOV: 120" android:textColor="#CCCCCC" android:textSize="12sp" android:layout_marginTop="8dp"/>
-    <SeekBar android:id="@+id/seekAimFov" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="360" android:progress="120"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Valor do Dinheiro" android:textColor="#CCCCCC" android:layout_marginTop="8dp"/>
+    <SeekBar android:id="@+id/seekMoney" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="9999"/>
 
-    <TextView android:id="@+id/aimSmoothVal" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aimbot Smooth: 6.0" android:textColor="#CCCCCC" android:textSize="12sp"/>
-    <SeekBar android:id="@+id/seekAimSmooth" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200" android:progress="60"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aimbot FOV" android:textColor="#CCCCCC" android:layout_marginTop="4dp"/>
+    <SeekBar android:id="@+id/seekFov" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="360"/>
 
-    <Button android:id="@+id/btnReload" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Recarregar config.json" android:layout_marginTop="8dp"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aimbot Smooth" android:textColor="#CCCCCC"/>
+    <SeekBar android:id="@+id/seekSmooth" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200"/>
+
+    <Button android:id="@+id/btnScanMoney" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Scan Dinheiro (capturar valor)" android:layout_marginTop="8dp"/>
+    <Button android:id="@+id/btnReload" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Recarregar config.json" android:layout_marginTop="4dp"/>
     <Button android:id="@+id/btnClose" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fechar" android:layout_marginTop="4dp"/>
 </LinearLayout>

@@ -1,11 +1,11 @@
-{
+﻿{
   "meta": {
     "game_package": "com.rio.rise",
     "target_lib": "libil2cpp.so",
-    "version_note": "Atualize patterns/offsets por versão do jogo"
+    "version_note": "Offsets/patterns por versão. Para dinheiro 100%: rode scan de valor no jogo, capture valores, ou preencha money_offsets/pointers."
   },
   "features": {
-    "money": false,
+    "money": true,
     "aimbot": false,
     "esp": false,
     "speed": false,
@@ -13,9 +13,9 @@
     "no_recoil": false
   },
   "patterns": {
-    "player_list": "F0 4F 2D E9 ?? ?? ?? ?? 00 ?? A0 E1 ?? ?? ?? EB",
-    "local_player": "?? ?? ?? ?? 00 00 50 E3 ?? ?? ?? 0A",
-    "recoil_write": "?? ?? ?? ??"
+    "player_list": "",
+    "local_player": "",
+    "recoil_write": ""
   },
   "offsets": {
     "player_health": "0xD8",
@@ -25,9 +25,21 @@
     "player_speed": "0x1F0",
     "view_matrix": "0x2E4"
   },
+  "money": {
+    "freeze": true,
+    "write_interval_ms": 200,
+    "max_value": 999999999,
+    "scan_on_start": true,
+    "scan_writable_only": true,
+    "rescan_interval_ms": 5000,
+    "max_hits": 64,
+    "offsets": ["0x2B8", "0x2C0"],
+    "pointers": []
+  },
   "limits": {
-    "key": "COALA_2026",`n  "max_money": 999999999,
-    "money_write_interval_ms": 750,
+    "key": "COALA_2026",
+    "max_money": 999999999,
+    "money_write_interval_ms": 200,
     "esp_max_distance": 350.0,
     "aim_fov": 120.0,
     "aim_smooth": 6.0
