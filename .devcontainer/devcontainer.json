@@ -1,0 +1,27 @@
+{
+  "name": "RioRiseMod Android Build",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "17",
+      "installGradle": "false",
+      "installMaven": "false"
+    },
+    "ghcr.io/devcontainers/features/android-sdk:1": {
+      "installNdk": true,
+      "ndkVersion": "26.1.10909125",
+      "platformsVersion": "34",
+      "buildToolsVersion": "34.0.0"
+    }
+  },
+  "postCreateCommand": "chmod +x gradlew && ./gradlew --version || true",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "vscjava.vscode-java-pack",
+        "mathiasfrohlich.Kotlin"
+      ]
+    }
+  },
+  "remoteUser": "vscode"
+}
