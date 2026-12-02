@@ -128,8 +128,20 @@ public class OverlayService extends Service {
         setSwitch(R.id.swAimbot, "aimbot", true);
         setSwitch(R.id.swEsp, "esp", true);
         setSwitch(R.id.swSpeed, "speed", true);
-        try { NativeBridge.setFloat("aim_fov", 180f); } catch (Throwable ignored) {}
-        try { NativeBridge.setFloat("aim_smooth", 8f); } catch (Throwable ignored) {}
+
+        int fovDef = 120;
+        float smoothDef = 6.0f;
+        try { NativeBridge.setFloat("aim_fov", (float) fovDef); } catch (Throwable ignored) {}
+        try { NativeBridge.setFloat("aim_smooth", smoothDef); } catch (Throwable ignored) {}
+
+        SeekBar fov = panel.findViewById(R.id.seekAimFov);
+        SeekBar smooth = panel.findViewById(R.id.seekAimSmooth);
+        TextView fovVal = panel.findViewById(R.id.aimFovVal);
+        TextView smoothVal = panel.findViewById(R.id.aimSmoothVal);
+        if (fov != null) fov.setProgress(fovDef);
+        if (smooth != null) smooth.setProgress((int) (smoothDef * 10));
+        if (fovVal != null) fovVal.setText("Aimbot FOV: " + fovDef);
+        if (smoothVal != null) smoothVal.setText(String.format("Aimbot Smooth: %.1f", smoothDef));
     }
 
     private void setSwitch(int id, String key, boolean val) {
@@ -145,13 +157,18 @@ public class OverlayService extends Service {
         bindSwitch(R.id.swEsp, "esp");
         bindSwitch(R.id.swSpeed, "speed");
 
-        SeekBar fov = panel.findViewById(R.id.seekFov);
-        SeekBar smooth = panel.findViewById(R.id.seekSmooth);
+        SeekBar fov = panel.findViewById(R.id.seekAimFov);
+        SeekBar smooth = panel.findViewById(R.id.seekAimSmooth);
+        TextView fovVal = panel.findViewById(R.id.aimFovVal);
+        TextView smoothVal = panel.findViewById(R.id.aimSmoothVal);
         if (fov != null) fov.setOnSeekBarChangeListener(new SimpleSeek(v -> {
-            try { NativeBridge.setFloat("aim_fov", v); } catch (Throwable ignored) {}
+            try { NativeBridge.setFloat("aim_fov", (float) v); } catch (Throwable ignored) {}
+            if (fovVal != null) fovVal.setText("Aimbot FOV: " + v);
         }));
         if (smooth != null) smooth.setOnSeekBarChangeListener(new SimpleSeek(v -> {
-            try { NativeBridge.setFloat("aim_smooth", v / 10f); } catch (Throwable ignored) {}
+            float sv = v / 10f;
+            try { NativeBridge.setFloat("aim_smooth", sv); } catch (Throwable ignored) {}
+            if (smoothVal != null) smoothVal.setText(String.format("Aimbot Smooth: %.1f", sv));
         }));
 
         Button reload = panel.findViewById(R.id.btnReload);
