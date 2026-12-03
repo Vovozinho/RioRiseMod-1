@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content">
@@ -9,8 +9,8 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:background="@drawable/panel_bg"
-        android:padding="14dp"
-        android:elevation="12dp">
+        android:padding="12dp"
+        android:elevation="16dp">
 
         <LinearLayout
             android:id="@+id/headerDrag"
@@ -18,81 +18,87 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingBottom="8dp">
+            android:paddingBottom="6dp">
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical">
                 <TextView
-                    android:id="@+id/title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="RioRiseMod"
-                    android:textColor="#39FF88"
+                    android:textColor="#34F5A6"
                     android:textStyle="bold"
                     android:textSize="18sp"/>
                 <TextView
-                    android:id="@+id/subtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="overlay • arraste pra mover"
-                    android:textColor="#BBA9C9"
+                    android:text="verde/rosa • arraste pelo topo"
+                    android:textColor="#FF4FD8"
                     android:textSize="11sp"/>
             </LinearLayout>
+
             <TextView
                 android:id="@+id/btnClose"
                 android:layout_width="34dp"
                 android:layout_height="34dp"
                 android:gravity="center"
-                android:text="✕"
-                android:textSize="18sp"
+                android:text="X"
                 android:textStyle="bold"
-                android:textColor="#FF4FA3"
+                android:textSize="18sp"
+                android:textColor="#1A0F1F"
                 android:background="@drawable/btn_bg"/>
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/tv_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="status: aguardando..."
+            android:textColor="#B8FFD8"
+            android:textSize="11sp"
+            android:paddingBottom="6dp"/>
+
         <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="360dp"
-            android:overScrollMode="never">
+            android:layout_height="340dp"
+            android:fadeScrollbars="false">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="COMBATE" android:textColor="#FF4FA3" android:textStyle="bold" android:textSize="12sp" android:paddingTop="4dp" android:paddingBottom="4dp"/>
-                <Switch android:id="@+id/sw_aim_assist" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aim Assist" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_aim_lock" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aim Lock" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_aimbot_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aimbot Head" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_silent_aim" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Silent Aim" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_trigger" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Auto Trigger" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_no_recoil" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="No Recoil" android:textColor="#F7F0FF" android:checked="false"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="COMBATE" android:textColor="#34F5A6" android:textStyle="bold" android:textSize="12sp" android:paddingTop="2dp" android:paddingBottom="2dp"/>
+                <Switch android:id="@+id/sw_aim_assist" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aim Assist" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_aim_fov" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aimbot FOV" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_silent_aim" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Silent Aim" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_no_recoil" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="No Recoil" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_rapid_fire" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Rapid Fire" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_magic_bullet" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Magic Bullet" android:textColor="#FFFFFF"/>
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="VISUAL" android:textColor="#FF4FA3" android:textStyle="bold" android:textSize="12sp" android:paddingTop="10dp" android:paddingBottom="4dp"/>
-                <Switch android:id="@+id/sw_esp_box" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP Box" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_esp_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP Line" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_esp_skeleton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP Skeleton" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_esp_distance" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP Distance" android:textColor="#F7F0FF" android:checked="false"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="VISUAL" android:textColor="#34F5A6" android:textStyle="bold" android:textSize="12sp" android:paddingTop="6dp" android:paddingBottom="2dp"/>
+                <Switch android:id="@+id/sw_esp_box" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP Box" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_esp_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP Line" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_esp_health" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP Health" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_esp_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP Name" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_esp_distance" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ESP Distance" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_chams" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Chams" android:textColor="#FFFFFF"/>
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="PLAYER" android:textColor="#FF4FA3" android:textStyle="bold" android:textSize="12sp" android:paddingTop="10dp" android:paddingBottom="4dp"/>
-                <Switch android:id="@+id/sw_god_mode" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="God Mode" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_noclip" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Noclip" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_fly" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fly" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_speed" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Speed" android:textColor="#F7F0FF" android:checked="false"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MOVIMENTO" android:textColor="#34F5A6" android:textStyle="bold" android:textSize="12sp" android:paddingTop="6dp" android:paddingBottom="2dp"/>
+                <Switch android:id="@+id/sw_fly" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fly" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_speed" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Speed" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_noclip" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Noclip" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_god" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="God Mode" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_infinite_ammo" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Infinite Ammo" android:textColor="#FFFFFF"/>
+                <Switch android:id="@+id/sw_car_fly" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Car Fly" android:textColor="#FFFFFF"/>
 
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ECONOMIA" android:textColor="#FF4FA3" android:textStyle="bold" android:textSize="12sp" android:paddingTop="10dp" android:paddingBottom="4dp"/>
-                <Switch android:id="@+id/sw_money" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Money Infinite (refill)" android:textColor="#39FF88" android:textStyle="bold" android:checked="false"/>
-                <TextView android:id="@+id/tv_money_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Valor: 999999999" android:textColor="#BBA9C9" android:textSize="11sp"/>
-                <SeekBar android:id="@+id/seek_money" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
-
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="OUTROS" android:textColor="#FF4FA3" android:textStyle="bold" android:textSize="12sp" android:paddingTop="10dp" android:paddingBottom="4dp"/>
-                <Switch android:id="@+id/sw_auto_job" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Auto Job" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_auto_farm" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Auto Farm" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_anti_afk" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Anti AFK" android:textColor="#F7F0FF" android:checked="false"/>
-                <Switch android:id="@+id/sw_hide_hud" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Hide HUD" android:textColor="#F7F0FF" android:checked="false"/>
-
-                <TextView android:id="@+id/tv_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="status: idle" android:textColor="#BBA9C9" android:textSize="11sp" android:paddingTop="10dp" android:paddingBottom="8dp"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="DINHEIRO" android:textColor="#FF4FD8" android:textStyle="bold" android:textSize="12sp" android:paddingTop="6dp" android:paddingBottom="2dp"/>
+                <Switch android:id="@+id/sw_money" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Dinheiro Infinito (scan+freeze)" android:textColor="#FFFFFF"/>
+                <TextView android:id="@+id/tv_money_val" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="R$ 999.999.999" android:textColor="#34F5A6" android:textSize="13sp" android:textStyle="bold"/>
+                <SeekBar android:id="@+id/seek_money" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="999" android:progress="999"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Scan automático na memória RW/heap. Congela e reescreve pra gastar sem cair." android:textColor="#FFB3E6" android:textSize="10sp" android:paddingBottom="8dp"/>
             </LinearLayout>
         </ScrollView>
     </LinearLayout>
