@@ -1,473 +1,512 @@
 #include <jni.h>
-#include <string>
+#include <android/log.h>
 #include <atomic>
 #include <thread>
 #include <mutex>
-#include <fstream>
-#include <sstream>
+#include <string>
+#include <vector>
 #include <unordered_map>
 #include <unordered_set>
-#include <vector>
 #include <algorithm>
+#include <fstream>
+#include <sstream>
 #include <cstdint>
 #include <cmath>
+#include <cstring>
 #include <dirent.h>
 #include <unistd.h>
 #include <sys/uio.h>
-#include <sys/stat.h>
 #include <fcntl.h>
-#include <android/log.h>
-#include <cstdio>
-#include <cstring>
-#include <cerrno>
-#include <sys/mman.h>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "RioRiseMod", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "RioRiseMod", __VA_ARGS__)
 
 static std::atomic<bool> g_running{false};
-static std::thread g_worker;
+static std::thread g_thread;
 static std::mutex g_mtx;
-
-static std::atomic<bool> g_money{false};
-static std::atomic<bool> g_aimbot{false};
-static std::atomic<bool> g_esp{false};
-static std::atomic<bool> g_speed{false};
-static std::atomic<bool> g_god{false};
-static std::atomic<bool> g_noclip{false};
-static std::atomic<bool> g_fly{false};
-static std::atomic<bool> g_recoil{false};
-static std::atomic<bool> g_teleport{false};
-static std::atomic<bool> g_highjump{false};
-static std::atomic<bool> g_floatmode{false};
-static std::atomic<bool> g_freeze{false};
-
-static std::atomic<int> g_maxMoney{999999999};
-static std::atomic<int> g_moneyInterval{200};
-static std::atomic<int> g_aimFov{120};
-static std::atomic<int> g_flySpeed{25};
-static std::atomic<int> g_runSpeed{15};
-static std::atomic<bool> g_moneyFreeze{true};
-
-struct MoneyHit { uintptr_t addr; uint8_t size; uint8_t kind; }; // kind: 0=i32 1=i64 2=f32 3=f64
-static std::vector<MoneyHit> g_moneyHits;
-static std::mutex g_hitsMtx;
-static std::atomic<long long> g_targetMoney{0};
-static std::string g_status = "idle";
 static std::string g_pkg = "com.rio.rise";
 static std::string g_lib = "libil2cpp.so";
 static std::string g_cfgPath;
+static std::string g_status = "idle";
 static pid_t g_pid = -1;
-static std::unordered_map<std::string, uint64_t> g_offsets;
-static std::unordered_map<std::string, std::string> g_patterns;
+static uintptr_t g_base = 0;
 
-static int jsonGetInt(const std::string& s, const char* key, int def) {
-    std::string k = std::string("\"") + key + "\"";
-    auto p = s.find(k); if (p == std::string::npos) return def;
-    p = s.find(':', p); if (p == std::string::npos) return def;
-    ++p; while (p < s.size() && (s[p]==' '||s[p]=='\t'||s[p]=='\n'||s[p]=='\r')) ++p;
-    bool neg=false; if (p<s.size() && s[p]=='-'){neg=true;++p;}
-    if (p>=s.size() || !(isdigit((unsigned char)s[p]))) { if (s.compare(p,4,"true")==0) return 1; if (s.compare(p,5,"false")==0) return 0; return def; }
-    long long v=0; while (p<s.size() && isdigit((unsigned char)s[p])) { v = v*10 + (s[p]-'0'); ++p; }
-    return (int)(neg?-v:v);
-}
-static std::string jsonGetStr(const std::string& s, const char* key, const std::string& def) {
-    std::string k = std::string("\"") + key + "\"";
-    auto p = s.find(k); if (p == std::string::npos) return def;
-    p = s.find(':', p); if (p == std::string::npos) return def;
-    p = s.find('"', p); if (p == std::string::npos) return def;
-    auto e = s.find('"', p+1); if (e == std::string::npos) return def;
-    return s.substr(p+1, e-p-1);
-}
-static void parseOffsets(const std::string& s) {
-    auto b = s.find("\"offsets\""); if (b==std::string::npos) return;
-    b = s.find('{', b); auto e = s.find('}', b); if (b==std::string::npos||e==std::string::npos) return;
-    std::string blk = s.substr(b+1, e-b-1);
-    std::istringstream iss(blk); std::string line;
-    while (std::getline(iss, line)) {
-        auto q1=line.find('"'); if(q1==std::string::npos) continue;
-        auto q2=line.find('"',q1+1); if(q2==std::string::npos) continue;
-        std::string key=line.substr(q1+1,q2-q1-1);
-        auto col=line.find(':',q2); if(col==std::string::npos) continue;
-        auto v1=line.find('"',col); if(v1==std::string::npos) continue;
-        auto v2=line.find('"',v1+1); if(v2==std::string::npos) continue;
-        std::string val=line.substr(v1+1,v2-v1-1);
-        uint64_t off=0;
-        if (val.rfind("0x",0)==0||val.rfind("0X",0)==0) off=strtoull(val.c_str()+2,nullptr,16);
-        else off=strtoull(val.c_str(),nullptr,10);
-        g_offsets[key]=off;
-    }
-}
-static void parsePatterns(const std::string& s) {
-    auto b = s.find("\"patterns\""); if (b==std::string::npos) return;
-    b = s.find('{', b); auto e = s.find('}', b); if (b==std::string::npos||e==std::string::npos) return;
-    std::string blk = s.substr(b+1, e-b-1);
-    std::istringstream iss(blk); std::string line;
-    while (std::getline(iss, line)) {
-        auto q1=line.find('"'); if(q1==std::string::npos) continue;
-        auto q2=line.find('"',q1+1); if(q2==std::string::npos) continue;
-        std::string key=line.substr(q1+1,q2-q1-1);
-        auto col=line.find(':',q2); if(col==std::string::npos) continue;
-        auto v1=line.find('"',col); if(v1==std::string::npos) continue;
-        auto v2=line.find('"',v1+1); if(v2==std::string::npos) continue;
-        g_patterns[key]=line.substr(v1+1,v2-v1-1);
-    }
-}
+static std::unordered_map<std::string, bool> g_feat;
+static std::unordered_map<std::string, int> g_int;
+static std::unordered_map<std::string, float> g_flt;
 
-static bool loadConfig(const std::string& path) {
+static std::atomic<long long> g_moneyTarget{999999999LL};
+static std::atomic<bool> g_moneyFreeze{false};
+static std::vector<uintptr_t> g_moneyHits;
+static std::vector<uint8_t> g_moneyOrig;
+static int g_moneyType = 0; // 1=i32 2=i64 3=double
+static long long g_moneyLastScan = 0;
+
+struct MemRegion { uintptr_t start, end; char perms[5]; std::string path; };
+
+static std::string readFile(const std::string& path) {
     std::ifstream f(path);
-    if (!f) return false;
-    std::stringstream ss; ss << f.rdbuf();
-    std::string s = ss.str();
-    if (s.empty()) return false;
-    std::lock_guard<std::mutex> lk(g_mtx);
-    g_pkg = jsonGetStr(s, "game_package", g_pkg);
-    g_lib = jsonGetStr(s, "target_lib", g_lib);
-    g_maxMoney.store(jsonGetInt(s, "max_money", g_maxMoney.load()));
-    g_moneyInterval.store(jsonGetInt(s, "money_write_interval_ms", g_moneyInterval.load()));
-    g_moneyFreeze.store(jsonGetInt(s, "money_freeze", 1) != 0);
-    g_aimFov.store(jsonGetInt(s, "aim_fov", g_aimFov.load()));
-    parseOffsets(s);
-    parsePatterns(s);
-    g_cfgPath = path;
-    return true;
+    std::stringstream ss; ss << f.rdbuf(); return ss.str();
+}
+
+static long long nowMs() {
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
 }
 
 static pid_t findPid(const std::string& pkg) {
-    DIR* dir = opendir("/proc");
-    if (!dir) return -1;
-    struct dirent* de;
-    while ((de = readdir(dir))) {
-        if (de->d_type != DT_DIR) continue;
-        char* end=nullptr; long pid=strtol(de->d_name,&end,10);
-        if (!end || *end!='\0') continue;
-        char cmd[256]; snprintf(cmd,sizeof(cmd),"/proc/%ld/cmdline",pid);
-        FILE* f=fopen(cmd,"r"); if(!f) continue;
-        char buf[256]={0}; fread(buf,1,sizeof(buf)-1,f); fclose(f);
-        if (pkg == buf) { closedir(dir); return (pid_t)pid; }
+    DIR* d = opendir("/proc");
+    if (!d) return -1;
+    dirent* e;
+    pid_t found = -1;
+    while ((e = readdir(d))) {
+        if (e->d_type != DT_DIR) continue;
+        char* endp = nullptr;
+        long pid = strtol(e->d_name, &endp, 10);
+        if (!endp || *endp) continue;
+        std::string cmd = readFile("/proc/" + std::to_string(pid) + "/cmdline");
+        if (!cmd.empty() && cmd.c_str() == pkg) { found = (pid_t)pid; break; }
+        // cmdline can contain nulls
+        if (cmd.size() >= pkg.size() && cmd.compare(0, pkg.size(), pkg) == 0 && (cmd.size()==pkg.size() || cmd[pkg.size()]=='\0')) { found=(pid_t)pid; break; }
     }
-    closedir(dir); return -1;
+    closedir(d);
+    return found;
 }
 
-struct MemRegion { uintptr_t start,end; bool writable; };
-static std::vector<MemRegion> getRegions(pid_t pid) {
+static std::vector<MemRegion> readMaps(pid_t pid) {
     std::vector<MemRegion> out;
-    char mapsPath[64]; snprintf(mapsPath,sizeof(mapsPath),"/proc/%d/maps",pid);
-    FILE* f=fopen(mapsPath,"r"); if(!f) return out;
-    char line[512];
-    while (fgets(line,sizeof(line),f)) {
-        unsigned long start=0,end=0; char perms[5]={0};
-        int off=0;
-        // parse start-end perms
-        char* dash=strchr(line,'-'); if(!dash) continue;
-        *dash='\0';
-        start=strtoul(line,nullptr,16);
-        char* rest=dash+1;
-        char* sp=strchr(rest,' '); if(!sp) continue;
-        *sp='\0';
-        end=strtoul(rest,nullptr,16);
-        char* pstr=sp+1;
-        if (pstr[0]!='r') continue;
-        bool w = (pstr[1]=='w');
-        // filter: anon/heap or rw anonymous regions; skip special dev
-        std::string l(line); // line was mutated, rebuild check on original tail not easy; use rest of pstr
-        std::string full(sp+1);
-        bool isAnon = (full.find("[anon")!=std::string::npos) || (full.find("[heap]")!=std::string::npos);
-        bool noPath = true;
-        // check if there's a pathname
-        // find 5th field
-        int spaces=0; char* c=sp+1;
-        while(*c && spaces<5){ if(*c==' '){spaces++; while(*c==' ')c++;} else c++; }
-        if (*c && *c!='\n' && *c!='\r') noPath=false;
-        if (!w) continue;
-        if (!isAnon && !noPath) continue;
-        if (end<=start) continue;
-        size_t sz=end-start;
-        if (sz > 64*1024*1024) continue; // skip huge
-        out.push_back({(uintptr_t)start,(uintptr_t)end,w});
+    std::ifstream f("/proc/" + std::to_string(pid) + "/maps");
+    std::string line;
+    while (std::getline(f, line)) {
+        MemRegion r{}; char pathBuf[512] = {0};
+        unsigned long start=0,end=0,off=0; char perms[5]={0}; char dev[32]={0}; unsigned long inode=0;
+        int n = sscanf(line.c_str(), "%lx-%lx %4s %lx %31s %lu %511[^\n]", &start,&end,perms,&off,dev,&inode,pathBuf);
+        if (n < 4) continue;
+        r.start=start; r.end=end; memcpy(r.perms, perms, 4); r.perms[4]=0;
+        if (n >= 7) { while(pathBuf[0]==' '||pathBuf[0]=='\t') memmove(pathBuf,pathBuf+1,strlen(pathBuf)); r.path=pathBuf; }
+        out.push_back(r);
     }
-    fclose(f);
     return out;
 }
 
-static bool readMem(pid_t pid, uintptr_t addr, void* buf, size_t sz) {
-    struct iovec local{buf,sz};
-    struct iovec remote{(void*)addr,sz};
-    ssize_t n = process_vm_readv(pid,&local,1,&remote,1,0);
-    return n == (ssize_t)sz;
+static uintptr_t findModuleBase(pid_t pid, const std::string& name) {
+    auto maps = readMaps(pid);
+    for (auto& m: maps) {
+        if (m.path.find(name) != std::string::npos) return m.start;
+    }
+    return 0;
 }
-static bool writeMem(pid_t pid, uintptr_t addr, const void* buf, size_t sz) {
-    struct iovec local{(void*)buf,sz};
-    struct iovec remote{(void*)addr,sz};
-    ssize_t n = process_vm_writev(pid,&local,1,&remote,1,0);
-    return n == (ssize_t)sz;
+
+static bool rpm(pid_t pid, uintptr_t addr, void* buf, size_t len) {
+    struct iovec local{buf,len}, remote{(void*)addr,len};
+    ssize_t n = process_vm_readv(pid, &local, 1, &remote, 1, 0);
+    return n == (ssize_t)len;
+}
+static bool wpm(pid_t pid, uintptr_t addr, const void* buf, size_t len) {
+    struct iovec local{(void*)buf,len}, remote{(void*)addr,len};
+    ssize_t n = process_vm_writev(pid, &local, 1, &remote, 1, 0);
+    return n == (ssize_t)len;
+}
+
+template<typename T> bool readVal(pid_t pid, uintptr_t addr, T& out) { return rpm(pid, addr, &out, sizeof(T)); }
+template<typename T> bool writeVal(pid_t pid, uintptr_t addr, const T& v) { return wpm(pid, addr, &v, sizeof(T)); }
+
+static bool isWritableRegion(const MemRegion& r) {
+    if (r.perms[0] != 'r' || r.perms[1] != 'w') return false;
+    if (r.path.find("/dev/") != std::string::npos) return false;
+    if (r.path.find(".so") != std::string::npos) return false;
+    // prefer anon/heap/[heap]/[anon:libc_malloc] etc
+    if (r.path.empty()) return true;
+    if (r.path.find("[heap]")!=std::string::npos) return true;
+    if (r.path.find("[anon")!=std::string::npos) return true;
+    return false;
+}
+
+static void clearMoney() {
+    g_moneyHits.clear();
+    g_moneyOrig.clear();
+    g_moneyType = 0;
 }
 
 static void scanMoneyValue(long long value) {
-    pid_t pid = g_pid; if (pid<=0) pid=findPid(g_pkg);
-    if (pid<=0) { std::lock_guard<std::mutex> lk(g_mtx); g_status="jogo nao encontrado"; return; }
-    g_pid = pid;
-    auto regions = getRegions(pid);
-    std::vector<MoneyHit> hits;
-    hits.reserve(4096);
-    const size_t chunkSz = 256*1024;
-    std::vector<uint8_t> buf(chunkSz);
-    int32_t v32 = (int32_t)value;
-    int64_t v64 = (int64_t)value;
-    float vf = (float)value;
-    double vd = (double)value;
-    for (auto& r : regions) {
-        for (uintptr_t a=r.start; a < r.end; a += chunkSz - 8) {
-            size_t toRead = std::min(chunkSz, (size_t)(r.end - a));
-            if (!readMem(pid,a,buf.data(),toRead)) continue;
-            for (size_t i=0; i+8 <= toRead; i+=4) {
-                int32_t i32; memcpy(&i32, buf.data()+i, 4);
-                if (i32 == v32) hits.push_back({a+i,4,0});
-                float f32; memcpy(&f32, buf.data()+i, 4);
-                if (std::isfinite(f32) && fabsf(f32 - vf) < 0.5f && vf > 1.0f) {
-                    // avoid duplicates at same addr
-                    if (hits.empty() || hits.back().addr != a+i) hits.push_back({a+i,4,2});
-                }
-                if (i+8 <= toRead) {
-                    int64_t i64; memcpy(&i64, buf.data()+i, 8);
-                    if (i64 == v64) hits.push_back({a+i,8,1});
-                    double d64; memcpy(&d64, buf.data()+i, 8);
-                    if (std::isfinite(d64) && fabs(d64 - vd) < 0.5 && vd > 1.0) hits.push_back({a+i,8,3});
-                }
-                if (hits.size() > 200000) goto done;
-            }
-        }
-    }
-    done:
-    // dedupe by addr
-    std::sort(hits.begin(), hits.end(), [](auto&a,auto&b){return a.addr<b.addr;});
-    hits.erase(std::unique(hits.begin(), hits.end(), [](auto&a,auto&b){return a.addr==b.addr;}), hits.end());
-    {
-        std::lock_guard<std::mutex> lk(g_hitsMtx);
-        g_moneyHits = std::move(hits);
-    }
     std::lock_guard<std::mutex> lk(g_mtx);
-    g_status = "scan: " + std::to_string(g_moneyHits.size()) + " hits para " + std::to_string(value);
-    LOGI("money scan %lld -> %zu hits", (long long)value, g_moneyHits.size());
+    clearMoney();
+    if (g_pid <= 0) return;
+    auto maps = readMaps(g_pid);
+    std::vector<uintptr_t> hits;
+    int type = 0;
+    const size_t maxHits = 64;
+    for (auto& r: maps) {
+        if (!isWritableRegion(r)) continue;
+        size_t size = r.end - r.start;
+        if (size == 0 || size > 8*1024*1024) continue;
+        std::vector<uint8_t> buf(size);
+        if (!rpm(g_pid, r.start, buf.data(), size)) continue;
+        // i32
+        if (value >= INT32_MIN && value <= INT32_MAX) {
+            int32_t v32 = (int32_t)value;
+            for (size_t i=0; i+4<=size; i+=4) {
+                int32_t cur; memcpy(&cur, buf.data()+i, 4);
+                if (cur == v32) { hits.push_back(r.start+i); if (hits.size()>=maxHits) break; }
+            }
+            if (!hits.empty()) { type=1; break; }
+        }
+        // i64
+        for (size_t i=0; i+8<=size; i+=4) {
+            int64_t cur; memcpy(&cur, buf.data()+i, 8);
+            if (cur == (int64_t)value) { hits.push_back(r.start+i); if (hits.size()>=maxHits) break; }
+        }
+        if (!hits.empty()) { type=2; break; }
+        // double
+        double dv = (double)value;
+        for (size_t i=0; i+8<=size; i+=4) {
+            double cur; memcpy(&cur, buf.data()+i, 8);
+            if (std::fabs(cur - dv) < 0.5) { hits.push_back(r.start+i); if (hits.size()>=maxHits) break; }
+        }
+        if (!hits.empty()) { type=3; break; }
+    }
+    g_moneyHits = hits;
+    g_moneyType = type;
+    g_moneyOrig.assign(hits.size()*8, 0);
+    for (size_t i=0;i<hits.size();i++) {
+        size_t sz = (type==1)?4:8;
+        rpm(g_pid, hits[i], g_moneyOrig.data()+i*8, sz);
+    }
+    LOGI("money scan value=%lld hits=%zu type=%d", value, hits.size(), type);
 }
 
 static void refineMoneyValue(long long value) {
-    pid_t pid = g_pid; if (pid<=0) { scanMoneyValue(value); return; }
-    std::vector<MoneyHit> old;
-    { std::lock_guard<std::mutex> lk(g_hitsMtx); old = g_moneyHits; }
-    if (old.empty()) { scanMoneyValue(value); return; }
-    std::vector<MoneyHit> refined;
-    for (auto& h : old) {
-        uint8_t buf[8]={0};
-        if (!readMem(pid, h.addr, buf, h.size)) continue;
-        bool match=false;
-        if (h.kind==0){ int32_t v; memcpy(&v,buf,4); match=(v==(int32_t)value); }
-        else if (h.kind==1){ int64_t v; memcpy(&v,buf,8); match=(v==(int64_t)value); }
-        else if (h.kind==2){ float v; memcpy(&v,buf,4); match=(std::isfinite(v)&&fabsf(v-(float)value)<0.6f); }
-        else if (h.kind==3){ double v; memcpy(&v,buf,8); match=(std::isfinite(v)&&fabs(v-(double)value)<0.6); }
-        if (match) refined.push_back(h);
-    }
-    {
-        std::lock_guard<std::mutex> lk(g_hitsMtx);
-        g_moneyHits = std::move(refined);
-    }
     std::lock_guard<std::mutex> lk(g_mtx);
-    g_status = "refine: " + std::to_string(g_moneyHits.size()) + " hits para " + std::to_string(value);
+    if (g_moneyHits.empty() || g_moneyType==0 || g_pid<=0) { /* fallback to scan */ }
+    if (g_moneyHits.empty()) { return; }
+    std::vector<uintptr_t> kept;
+    for (auto addr: g_moneyHits) {
+        bool ok=false;
+        if (g_moneyType==1) { int32_t cur; if(readVal(g_pid,addr,cur)) ok = (cur==(int32_t)value); }
+        else if (g_moneyType==2) { int64_t cur; if(readVal(g_pid,addr,cur)) ok = (cur==(int64_t)value); }
+        else if (g_moneyType==3) { double cur; if(readVal(g_pid,addr,cur)) ok = (std::fabs(cur-(double)value)<0.5); }
+        if (ok) kept.push_back(addr);
+    }
+    if (!kept.empty()) {
+        g_moneyHits = kept;
+        g_moneyOrig.assign(kept.size()*8,0);
+        for(size_t i=0;i<kept.size();i++){ size_t sz=(g_moneyType==1)?4:8; rpm(g_pid,kept[i],g_moneyOrig.data()+i*8,sz); }
+    }
+    LOGI("money refine value=%lld kept=%zu", value, g_moneyHits.size());
 }
 
 static void freezeMoney() {
-    pid_t pid = g_pid; if (pid<=0) return;
-    long long val = g_maxMoney.load();
-    std::vector<MoneyHit> hits;
-    { std::lock_guard<std::mutex> lk(g_hitsMtx); hits = g_moneyHits; }
-    int ok=0;
-    for (auto& h : hits) {
-        bool w=false;
-        if (h.kind==0){ int32_t v=(int32_t)val; w=writeMem(pid,h.addr,&v,4); }
-        else if (h.kind==1){ int64_t v=(int64_t)val; w=writeMem(pid,h.addr,&v,8); }
-        else if (h.kind==2){ float v=(float)val; w=writeMem(pid,h.addr,&v,4); }
-        else if (h.kind==3){ double v=(double)val; w=writeMem(pid,h.addr,&v,8); }
-        if (w) ok++;
+    std::vector<uintptr_t> hits; int type=0; long long target=0; pid_t pid;
+    { std::lock_guard<std::mutex> lk(g_mtx); hits=g_moneyHits; type=g_moneyType; target=g_moneyTarget.load(); pid=g_pid; }
+    if (pid<=0) return;
+    if (hits.empty()) {
+        long long t = nowMs();
+        if (t - g_moneyLastScan > 3000) { g_moneyLastScan=t; scanMoneyValue(target); }
+        return;
     }
-    if (!hits.empty()) {
-        std::lock_guard<std::mutex> lk(g_mtx);
-        g_status = "money on | hits=" + std::to_string(hits.size()) + " ok=" + std::to_string(ok) + " val=" + std::to_string(val);
+    for (auto addr: hits) {
+        if (type==1) { int32_t v=(int32_t)std::max(-2147483647LL,std::min(2147483647LL,target)); writeVal(pid,addr,v); }
+        else if (type==2) { int64_t v=(int64_t)target; writeVal(pid,addr,v); }
+        else if (type==3) { double v=(double)target; writeVal(pid,addr,v); }
     }
 }
 
-static void applyOffsetsFallback() {
-    pid_t pid = g_pid; if (pid<=0) return;
-    // try to find lib base and apply known offsets
-    char mapsPath[64]; snprintf(mapsPath,sizeof(mapsPath),"/proc/%d/maps",pid);
-    FILE* f=fopen(mapsPath,"r"); if(!f) return;
-    char line[512]; uintptr_t base=0;
-    while (fgets(line,sizeof(line),f)) {
-        if (g_lib.empty() || strstr(line, g_lib.c_str())) {
-            unsigned long saddr=strtoul(line,nullptr,16);
-            if (strstr(line,"r-xp") || strstr(line,"r--p")) { base=(uintptr_t)saddr; break; }
+static void restoreMoney() {
+    std::lock_guard<std::mutex> lk(g_mtx);
+    if (g_pid<=0 || g_moneyHits.empty() || g_moneyType==0) return;
+    size_t sz = (g_moneyType==1)?4:8;
+    for (size_t i=0;i<g_moneyHits.size();i++) {
+        wpm(g_pid, g_moneyHits[i], g_moneyOrig.data()+i*8, sz);
+    }
+}
+
+// Generic offset writer: read offsets from config as hex/dec strings in g_int/g_flt maps is limited;
+// we support a simple convention: config loader fills g_int["money_off_0"..] not implemented here.
+// Instead implement applyFeaturePatches: for speed/god/noclip/fly/aim we try configured offset chains.
+struct PatchDef { std::string key; std::vector<uintptr_t> offsets; uint32_t type; double value; bool on; };
+static std::vector<PatchDef> g_patches;
+static std::string g_cfgRaw;
+
+static long long parseNum(const std::string& s) {
+    std::string t; for(char c:s) if(!isspace((unsigned char)c)&&c!='"') t.push_back(c);
+    if (t.empty()) return 0;
+    try { if (t.size()>2 && t[0]=='0' && (t[1]=='x'||t[1]=='X')) return std::stoll(t,nullptr,16); return std::stoll(t); }
+    catch(...) { return 0; }
+}
+static double parseDbl(const std::string& s) {
+    std::string t; for(char c:s) if(!isspace((unsigned char)c)&&c!='"') t.push_back(c);
+    if(t.empty()) return 0; try { return std::stod(t); } catch(...) { return 0; }
+}
+
+// tiny JSON helpers (flat enough for our config)
+static std::string jsonGetObj(const std::string& src, const std::string& key) {
+    std::string pat="\""+key+"\"";
+    size_t p=src.find(pat); if(p==std::string::npos) return "";
+    p=src.find('{',p); if(p==std::string::npos) return "";
+    int depth=0; for(size_t i=p;i<src.size();i++){ if(src[i]=='{')depth++; else if(src[i]=='}'){depth--; if(depth==0) return src.substr(p,i-p+1);} }
+    return "";
+}
+static std::string jsonGetArr(const std::string& src, const std::string& key) {
+    std::string pat="\""+key+"\"";
+    size_t p=src.find(pat); if(p==std::string::npos) return "";
+    p=src.find('[',p); if(p==std::string::npos) return "";
+    int depth=0; for(size_t i=p;i<src.size();i++){ if(src[i]=='[')depth++; else if(src[i]==']'){depth--; if(depth==0) return src.substr(p,i-p+1);} }
+    return "";
+}
+static std::string jsonGetStr(const std::string& src, const std::string& key, const std::string& def="") {
+    std::string pat="\""+key+"\"";
+    size_t p=src.find(pat); if(p==std::string::npos) return def;
+    p=src.find(':',p); if(p==std::string::npos) return def;
+    p++; while(p<src.size() && isspace((unsigned char)src[p])) p++;
+    if(p<src.size() && src[p]=='"'){ size_t e=src.find('"',p+1); if(e!=std::string::npos) return src.substr(p+1,e-p-1); }
+    return def;
+}
+static long long jsonGetInt(const std::string& src, const std::string& key, long long def=0) {
+    std::string pat="\""+key+"\"";
+    size_t p=src.find(pat); if(p==std::string::npos) return def;
+    p=src.find(':',p); if(p==std::string::npos) return def;
+    size_t e=p+1; while(e<src.size() && std::string(" \t\r\n\"").find(src[e])!=std::string::npos) e++;
+    size_t s=e; while(e<src.size() && std::string("-+xX0123456789abcdefABCDEF.").find(src[e])!=std::string::npos) e++;
+    if(e<=s) return def; return parseNum(src.substr(s,e-s));
+}
+static bool jsonGetBool(const std::string& src, const std::string& key, bool def=false) {
+    std::string pat="\""+key+"\"";
+    size_t p=src.find(pat); if(p==std::string::npos) return def;
+    p=src.find(':',p); if(p==std::string::npos) return def;
+    auto rest = src.substr(p+1, 20);
+    if (rest.find("true")!=std::string::npos) return true;
+    if (rest.find("false")!=std::string::npos) return false;
+    return def;
+}
+static std::vector<std::string> jsonArrStrings(const std::string& arr) {
+    std::vector<std::string> out; if(arr.size()<2) return out;
+    std::string inner = arr.substr(1, arr.size()-2);
+    std::stringstream ss(inner); std::string item;
+    while(std::getline(ss,item,',')) {
+        std::string t; for(char c:item) if(c!='"'&&!isspace((unsigned char)c)) t.push_back(c);
+        if(!t.empty()) out.push_back(t);
+    }
+    return out;
+}
+
+static void loadConfig(const std::string& path) {
+    std::string raw = readFile(path);
+    if (raw.empty()) return;
+    std::lock_guard<std::mutex> lk(g_mtx);
+    g_cfgRaw = raw;
+    auto meta = jsonGetObj(raw,"meta");
+    if(!meta.empty()){
+        std::string pkg=jsonGetStr(meta,"game_package",""); if(!pkg.empty()) g_pkg=pkg;
+        std::string lib=jsonGetStr(meta,"target_lib",""); if(!lib.empty()) g_lib=lib;
+    }
+    auto feats = jsonGetObj(raw,"features");
+    if(!feats.empty()){
+        for (auto k : {"money","aimbot","esp","speed","god_mode","no_recoil","noclip","fly","highjump","aim"}) {
+            // only set if not explicitly set by user already? we load defaults
+            bool v=jsonGetBool(feats,k,g_feat.count(k)?g_feat[k]:false);
+            if(!g_feat.count("__user_"+std::string(k))) g_feat[k]=v;
         }
     }
-    fclose(f);
-    if (!base) return;
-    uint64_t val = (uint64_t)g_maxMoney.load();
-    auto tryWrite = [&](const char* name){
-        auto it=g_offsets.find(name);
-        if (it!=g_offsets.end() && it->second) {
-            uint64_t v=val; writeMem(pid, base + it->second, &v, 8);
-            int32_t v32=(int32_t)val; writeMem(pid, base + it->second, &v32, 4);
+    auto limits = jsonGetObj(raw,"limits");
+    if(!limits.empty()){
+        long long mm = jsonGetInt(limits,"max_money", g_moneyTarget.load());
+        if(!g_int.count("__user_money_target")) g_moneyTarget.store(mm);
+    }
+    LOGI("config loaded pkg=%s lib=%s", g_pkg.c_str(), g_lib.c_str());
+}
+
+static uintptr_t resolveChain(pid_t pid, uintptr_t base, const std::vector<uintptr_t>& offsets) {
+    if (offsets.empty()) return 0;
+    uintptr_t addr = base;
+    for (size_t i=0;i<offsets.size();i++) {
+        addr += offsets[i];
+        if (i+1 < offsets.size()) {
+            uintptr_t next=0;
+            if (!readVal(pid, addr, next) || next==0) return 0;
+            addr = next;
         }
-    };
-    tryWrite("local_money");
-    tryWrite("wallet_money");
-    tryWrite("money");
-    tryWrite("coins");
-    tryWrite("cash");
+    }
+    return addr;
+}
+
+static std::vector<uintptr_t> parseOffsets(const std::string& arr) {
+    std::vector<uintptr_t> out;
+    for (auto& s: jsonArrStrings(arr)) out.push_back((uintptr_t)parseNum(s));
+    return out;
+}
+
+static void applySimplePatch(const char* featKey, const char* cfgKey, uint32_t type, double onVal, double offVal) {
+    bool on = false; { std::lock_guard<std::mutex> lk(g_mtx); on = g_feat[featKey]; }
+    auto offArr = jsonGetArr(g_cfgRaw, cfgKey);
+    auto offs = parseOffsets(offArr);
+    if (offs.empty() || g_pid<=0 || g_base==0) return;
+    uintptr_t addr = resolveChain(g_pid, g_base, offs);
+    if (!addr) return;
+    if (type==1) { int32_t v = (int32_t)(on?onVal:offVal); writeVal(g_pid, addr, v); }
+    else if (type==2) { float v = (float)(on?onVal:offVal); writeVal(g_pid, addr, v); }
+    else if (type==3) { double v = on?onVal:offVal; writeVal(g_pid, addr, v); }
+}
+
+static void applyAllPatches() {
+    if (g_pid<=0) return;
+    if (g_base==0) g_base = findModuleBase(g_pid, g_lib);
+
+    bool speed=false,god=false,noclip=false,fly=false,aim=false,esp=false,recoil=false;
+    { std::lock_guard<std::mutex> lk(g_mtx);
+      speed=g_feat["speed"]; god=g_feat["god"]||g_feat["god_mode"]; noclip=g_feat["noclip"]; fly=g_feat["fly"];
+      aim=g_feat["aim"]||g_feat["aimbot"]; esp=g_feat["esp"]; recoil=g_feat["no_recoil"]; }
+
+    // Apply configured offset patches from config
+    // speed
+    {
+        auto arr=jsonGetArr(g_cfgRaw,"speed_offsets"); auto offs=parseOffsets(arr);
+        if(!offs.empty() && g_base){ uintptr_t a=resolveChain(g_pid,g_base,offs); if(a){ float v=speed? (g_flt.count("speed_val")?g_flt["speed_val"]:8.0f) : 1.0f; writeVal(g_pid,a,v); } }
+    }
+    // god
+    {
+        auto arr=jsonGetArr(g_cfgRaw,"god_offsets"); auto offs=parseOffsets(arr);
+        if(!offs.empty() && g_base){ uintptr_t a=resolveChain(g_pid,g_base,offs); if(a){ float v=god?999999.f:100.f; writeVal(g_pid,a,v); } }
+    }
+    // noclip
+    {
+        auto arr=jsonGetArr(g_cfgRaw,"noclip_offsets"); auto offs=parseOffsets(arr);
+        if(!offs.empty() && g_base){ uintptr_t a=resolveChain(g_pid,g_base,offs); if(a){ int32_t v=noclip?0:1; writeVal(g_pid,a,v); } }
+    }
+    // fly
+    {
+        auto arr=jsonGetArr(g_cfgRaw,"fly_offsets"); auto offs=parseOffsets(arr);
+        if(!offs.empty() && g_base){ uintptr_t a=resolveChain(g_pid,g_base,offs); if(a){ int32_t v=fly?1:0; writeVal(g_pid,a,v); } }
+    }
+    // recoil
+    {
+        auto arr=jsonGetArr(g_cfgRaw,"recoil_offsets"); auto offs=parseOffsets(arr);
+        if(!offs.empty() && g_base){ uintptr_t a=resolveChain(g_pid,g_base,offs); if(a){ float v=recoil?0.f:1.f; writeVal(g_pid,a,v); } }
+    }
+    // aim - if offsets configured, write FOV/enable flag
+    {
+        auto arr=jsonGetArr(g_cfgRaw,"aim_offsets"); auto offs=parseOffsets(arr);
+        if(!offs.empty() && g_base){ uintptr_t a=resolveChain(g_pid,g_base,offs); if(a){ int32_t v=aim?1:0; writeVal(g_pid,a,v); } }
+    }
+    // esp - memory flag if configured
+    {
+        auto arr=jsonGetArr(g_cfgRaw,"esp_offsets"); auto offs=parseOffsets(arr);
+        if(!offs.empty() && g_base){ uintptr_t a=resolveChain(g_pid,g_base,offs); if(a){ int32_t v=esp?1:0; writeVal(g_pid,a,v); } }
+    }
 }
 
 static void workerLoop() {
-    LOGI("worker started");
+    LOGI("worker start");
     while (g_running.load()) {
         pid_t pid = findPid(g_pkg);
-        if (pid != g_pid) {
-            g_pid = pid;
-            if (pid > 0) { std::lock_guard<std::mutex> lk(g_mtx); g_status = "jogo encontrado pid=" + std::to_string(pid); }
-        }
         if (pid <= 0) {
-            { std::lock_guard<std::mutex> lk(g_mtx); g_status = "aguardando " + g_pkg; }
+            std::lock_guard<std::mutex> lk(g_mtx);
+            g_status = "waiting for " + g_pkg;
+            g_pid = -1; g_base = 0;
             std::this_thread::sleep_for(std::chrono::milliseconds(1500));
             continue;
         }
-        if (g_money.load()) {
-            freezeMoney();
-            applyOffsetsFallback();
+        {
+            std::lock_guard<std::mutex> lk(g_mtx);
+            g_pid = pid;
+            if (g_base==0) g_base = findModuleBase(pid, g_lib);
+            g_status = "attached pid=" + std::to_string(pid) + " base=" + std::to_string((unsigned long long)g_base);
         }
-        // god/recoil/speed/fly/noclip/highjump/float/aimbot/esp/freeze are toggled; their real effect depends on offsets/patterns.
-        // We still keep loop alive and status informative.
-        int interval = g_moneyInterval.load();
-        if (interval < 100) interval = 100;
-        std::this_thread::sleep_for(std::chrono::milliseconds(interval));
+
+        bool moneyOn=false;
+        { std::lock_guard<std::mutex> lk(g_mtx); moneyOn = g_feat["money"]; }
+
+        if (moneyOn) {
+            g_moneyFreeze.store(true);
+            freezeMoney();
+        } else {
+            if (g_moneyFreeze.exchange(false)) restoreMoney();
+        }
+
+        applyAllPatches();
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(moneyOn ? 80 : 400));
     }
-    LOGI("worker stopped");
+    if (g_moneyFreeze.exchange(false)) restoreMoney();
+    std::lock_guard<std::mutex> lk(g_mtx);
+    g_status = "stopped";
+    LOGI("worker stop");
 }
 
-static std::string featStatus() {
-    std::string s;
-    s += g_money.load()?"money:on ":"money:off ";
-    s += "hits=" + std::to_string((int)({ std::lock_guard<std::mutex> lk(g_hitsMtx); return g_moneyHits.size(); }()));
-    s += " val=" + std::to_string(g_maxMoney.load());
-    return s;
+static std::string jstr(JNIEnv* env, jstring s) {
+    if(!s) return "";
+    const char* c = env->GetStringUTFChars(s,nullptr);
+    std::string out = c?c:"";
+    env->ReleaseStringUTFChars(s,c);
+    return out;
 }
 
-// JNI
-extern "C" {
-
-JNIEXPORT jboolean JNICALL
-Java_com_zeronex_riorise_NativeBridge_initEngine(JNIEnv* env, jclass, jstring pkg, jstring lib, jstring cfg) {
-    const char* p = pkg?env->GetStringUTFChars(pkg,nullptr):nullptr;
-    const char* l = lib?env->GetStringUTFChars(lib,nullptr):nullptr;
-    const char* c = cfg?env->GetStringUTFChars(cfg,nullptr):nullptr;
-    { std::lock_guard<std::mutex> lk(g_mtx);
-      if(p) g_pkg=p; if(l) g_lib=l; if(c) g_cfgPath=c; }
-    if (c) loadConfig(c);
-    if (p) env->ReleaseStringUTFChars(pkg,p);
-    if (l) env->ReleaseStringUTFChars(lib,l);
-    if (c) env->ReleaseStringUTFChars(cfg,c);
-    if (!g_running.exchange(true)) {
-        g_worker = std::thread(workerLoop);
-        g_worker.detach();
-    }
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_zeronex_riorise_NativeBridge_init(JNIEnv* env, jclass, jstring pkg, jstring cfg) {
+    std::string p = jstr(env,pkg);
+    std::string c = jstr(env,cfg);
+    { std::lock_guard<std::mutex> lk(g_mtx); if(!p.empty()) g_pkg=p; g_cfgPath=c; g_status="init"; }
+    if(!c.empty()) loadConfig(c);
+    LOGI("init pkg=%s cfg=%s", g_pkg.c_str(), g_cfgPath.c_str());
     return JNI_TRUE;
 }
 
-static void setBool(const char* k, bool v) {
-    if(!k) return;
-    std::string key(k);
-    if(key=="money"||key=="money_infinite") g_money.store(v);
-    else if(key=="aimbot"||key=="aim_assist") g_aimbot.store(v);
-    else if(key=="esp"||key=="name_esp") g_esp.store(v);
-    else if(key=="speed"||key=="run_speed") g_speed.store(v);
-    else if(key=="god"||key=="god_mode") g_god.store(v);
-    else if(key=="noclip"||key=="no_clip") g_noclip.store(v);
-    else if(key=="fly"||key=="fly_mode") g_fly.store(v);
-    else if(key=="recoil"||key=="no_recoil") g_recoil.store(v);
-    else if(key=="teleport"||key=="tp_click") g_teleport.store(v);
-    else if(key=="highjump"||key=="high_jump") g_highjump.store(v);
-    else if(key=="float"||key=="float_mode") g_floatmode.store(v);
-    else if(key=="freeze"||key=="freeze_entities") g_freeze.store(v);
-    else if(key=="money_freeze") g_moneyFreeze.store(v);
+extern "C" JNIEXPORT void JNICALL
+Java_com_zeronex_riorise_NativeBridge_start(JNIEnv*, jclass) {
+    if (g_running.exchange(true)) return;
+    g_thread = std::thread(workerLoop);
 }
 
-JNIEXPORT void JNICALL
+extern "C" JNIEXPORT void JNICALL
+Java_com_zeronex_riorise_NativeBridge_stop(JNIEnv*, jclass) {
+    g_running.store(false);
+    if (g_thread.joinable()) g_thread.join();
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_zeronex_riorise_NativeBridge_setFeature(JNIEnv* env, jclass, jstring key, jboolean enabled) {
-    const char* k = key?env->GetStringUTFChars(key,nullptr):nullptr;
-    setBool(k, enabled==JNI_TRUE);
-    if (k) env->ReleaseStringUTFChars(key,k);
+    std::string k = jstr(env,key);
+    bool v = enabled==JNI_TRUE;
+    { std::lock_guard<std::mutex> lk(g_mtx); g_feat[k]=v; g_feat["__user_"+k]=true; }
+    LOGI("feature %s=%d", k.c_str(), v?1:0);
+    if (k=="money" && !v) { g_moneyFreeze.store(false); restoreMoney(); }
+    if (k=="money" && v) { g_moneyLastScan = 0; }
 }
 
-JNIEXPORT void JNICALL
+extern "C" JNIEXPORT void JNICALL
 Java_com_zeronex_riorise_NativeBridge_setInt(JNIEnv* env, jclass, jstring key, jint value) {
-    const char* k = key?env->GetStringUTFChars(key,nullptr):nullptr;
-    if (k) {
-        std::string keyS(k);
-        if (keyS=="max_money") g_maxMoney.store((int)value);
-        else if (keyS=="money_write_interval_ms") g_moneyInterval.store((int)value);
-        else if (keyS=="aim_fov") g_aimFov.store((int)value);
-        else if (keyS=="fly_speed") g_flySpeed.store((int)value);
-        else if (keyS=="run_speed") g_runSpeed.store((int)value);
-        env->ReleaseStringUTFChars(key,k);
-    }
+    std::string k=jstr(env,key); int v=(int)value;
+    std::lock_guard<std::mutex> lk(g_mtx); g_int[k]=v;
+    if (k=="money_target" || k=="money") { g_moneyTarget.store((long long)v); g_int["__user_money_target"]=1; }
 }
 
-JNIEXPORT void JNICALL
+extern "C" JNIEXPORT void JNICALL
 Java_com_zeronex_riorise_NativeBridge_setFloat(JNIEnv* env, jclass, jstring key, jfloat value) {
-    const char* k = key?env->GetStringUTFChars(key,nullptr):nullptr;
-    if (k) {
-        std::string keyS(k);
-        if (keyS=="aim_fov") g_aimFov.store((int)value);
-        env->ReleaseStringUTFChars(key,k);
-    }
+    std::string k=jstr(env,key); float v=(float)value;
+    std::lock_guard<std::mutex> lk(g_mtx); g_flt[k]=v;
 }
 
-JNIEXPORT jstring JNICALL
+extern "C" JNIEXPORT void JNICALL
+Java_com_zeronex_riorise_NativeBridge_setMoneyValue(JNIEnv*, jclass, jlong value) {
+    g_moneyTarget.store((long long)value);
+    { std::lock_guard<std::mutex> lk(g_mtx); g_int["__user_money_target"]=1; }
+    long long t = nowMs();
+    if (t - g_moneyLastScan > 800) { g_moneyLastScan=t; std::thread([v=(long long)value]{ scanMoneyValue(v); }).detach(); }
+    LOGI("money target=%lld", (long long)value);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
 Java_com_zeronex_riorise_NativeBridge_getStatus(JNIEnv* env, jclass) {
-    std::string s;
-    {
-        std::lock_guard<std::mutex> lk(g_mtx);
-        s = g_status;
-    }
-    s += " | " + featStatus();
+    std::lock_guard<std::mutex> lk(g_mtx);
+    std::string s = g_status;
+    s += " | moneyHits=" + std::to_string(g_moneyHits.size());
+    s += " type=" + std::to_string(g_moneyType);
+    s += " target=" + std::to_string(g_moneyTarget.load());
     return env->NewStringUTF(s.c_str());
 }
 
-JNIEXPORT void JNICALL
+extern "C" JNIEXPORT void JNICALL
 Java_com_zeronex_riorise_NativeBridge_reloadConfig(JNIEnv* env, jclass, jstring cfg) {
-    const char* c = cfg?env->GetStringUTFChars(cfg,nullptr):nullptr;
-    if (c) { loadConfig(c); env->ReleaseStringUTFChars(cfg,c); }
-}
-
-JNIEXPORT void JNICALL
-Java_com_zeronex_riorise_NativeBridge_tick(JNIEnv*, jclass) { /* loop handles */ }
-
-JNIEXPORT void JNICALL
-Java_com_zeronex_riorise_NativeBridge_shutdown(JNIEnv*, jclass) {
-    g_running.store(false);
-    std::lock_guard<std::mutex> lk(g_mtx);
-    g_status = "parado";
-}
-
-JNIEXPORT void JNICALL
-Java_com_zeronex_riorise_NativeBridge_scanMoney(JNIEnv*, jclass, jlong value) {
-    g_targetMoney.store((long long)value);
-    std::vector<MoneyHit> old;
-    { std::lock_guard<std::mutex> lk(g_hitsMtx); old = g_moneyHits; }
-    if (old.empty()) scanMoneyValue((long long)value);
-    else refineMoneyValue((long long)value);
-}
-
-JNIEXPORT void JNICALL
-Java_com_zeronex_riorise_NativeBridge_captureMoney(JNIEnv*, jclass, jlong value) {
-    g_targetMoney.store((long long)value);
-    scanMoneyValue((long long)value);
-}
-
+    std::string c=jstr(env,cfg);
+    { std::lock_guard<std::mutex> lk(g_mtx); g_cfgPath=c; }
+    if(!c.empty()) loadConfig(c);
 }
